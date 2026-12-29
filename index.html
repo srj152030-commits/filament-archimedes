@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Starlight Drifter — 2D HTML5 Canvas Game</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="hud-bar">
+      <div class="hud-item">
+        <span class="hud-label">SCORE</span>
+        <span id="score" class="hud-value">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">COMBO</span>
+        <span id="combo" class="hud-value">x1</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">BEST</span>
+        <span id="best" class="hud-value">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">SHIELD</span>
+        <span id="lives" class="hud-value">3</span>
+      </div>
+      <button id="mute-btn" class="hud-btn" type="button" title="Toggle Sound (M)">🔊</button>
+    </header>
+
+    <div class="canvas-wrap">
+      <canvas id="game-canvas" width="900" height="560"></canvas>
+
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <h1 id="overlay-title">STARLIGHT DRIFTER</h1>
+          <p id="overlay-subtitle">
+            Pilot your ship, collect glowing crystals, and dodge incoming hazards.
+          </p>
+          <div class="controls-grid">
+            <div><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</div>
+            <div><kbd>Space</kbd> Dash (invulnerable)</div>
+            <div><kbd>P</kbd> / <kbd>Esc</kbd> Pause</div>
+            <div><kbd>M</kbd> Mute Audio</div>
+          </div>
+          <button id="start-btn" class="primary-btn" type="button">START MISSION</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
