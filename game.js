@@ -65,12 +65,15 @@
     y: HEIGHT / 2,
     vx: 0,
     vy: 0,
-    radius: 14,
+    radius: 12,
     angle: -Math.PI / 2,
-    speed: 310,
+    speed: 320,
+    accel: 2200,
+    friction: 9.5,
     dashCooldown: 0,
     dashTimer: 0,
     invulnTimer: 0,
+    trailTimer: 0,
   };
 
   // Background ionized dust motes in the vacuum-tube lab
@@ -279,7 +282,7 @@
       if (state.comboTimer <= 0) state.combo = 1;
     }
 
-    // Player movement
+    // Player movement with smooth acceleration, damping, and turning
     let dx = 0;
     let dy = 0;
     if (keys.has("w") || keys.has("arrowup")) dy -= 1;
@@ -291,16 +294,66 @@
       const len = Math.hypot(dx, dy);
       dx /= len;
       dy /= len;
-      player.angle = Math.atan2(dy, dx);
+
+      const targetAngle = Math.atan2(dy, dx);
+      let angleDiff = targetAngle - player.angle;
+      while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+      while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+      player.angle += angleDiff * Math.min(1, dt * 16);
+
+      player.vx += dx * player.accel * dt;
+      player.vy += dy * player.accel * dt;
+
+      player.trailTimer -= dt;
+      if (player.trailTimer <= 0) {
+        player.trailTimer = 0.045;
+        particles.push({
+          x: player.x - Math.cos(player.angle) * 12,
+          y: player.y - Math.sin(player.angle) * 12,
+          vx: -Math.cos(player.angle) * 40 + (Math.random() - 0.5) * 20,
+          vy: -Math.sin(player.angle) * 40 + (Math.random() - 0.5) * 20,
+          life: 0.25,
+          maxLife: 0.25,
+          r: 2.2,
+          color: player.dashTimer > 0 ? "#38bdf8" : "#f59e0b",
+        });
+      }
+    } else {
+      const damp = Math.exp(-player.friction * dt);
+      player.vx *= damp;
+      player.vy *= damp;
     }
 
     if (player.dashCooldown > 0) player.dashCooldown -= dt;
     if (player.dashTimer > 0) player.dashTimer -= dt;
     if (player.invulnTimer > 0) player.invulnTimer -= dt;
 
-    const moveSpeed = player.dashTimer > 0 ? player.speed * 2.5 : player.speed;
-    player.x = Math.max(player.radius, Math.min(WIDTH - player.radius, player.x + dx * moveSpeed * dt));
-    player.y = Math.max(player.radius, Math.min(HEIGHT - player.radius, player.y + dy * moveSpeed * dt));
+    const maxSpeed = player.dashTimer > 0 ? player.speed * 2.4 : player.speed;
+    const curSpeed = Math.hypot(player.vx, player.vy);
+    if (curSpeed > maxSpeed) {
+      player.vx = (player.vx / curSpeed) * maxSpeed;
+      player.vy = (player.vy / curSpeed) * maxSpeed;
+    }
+
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+
+    // Softly clamp to lab boundaries and zero out velocity on wall contact
+    const margin = player.radius + 4;
+    if (player.x < margin) {
+      player.x = margin;
+      player.vx = Math.max(0, player.vx);
+    } else if (player.x > WIDTH - margin) {
+      player.x = WIDTH - margin;
+      player.vx = Math.min(0, player.vx);
+    }
+    if (player.y < margin) {
+      player.y = margin;
+      player.vy = Math.max(0, player.vy);
+    } else if (player.y > HEIGHT - margin) {
+      player.y = HEIGHT - margin;
+      player.vy = Math.min(0, player.vy);
+    }
 
     // Spawners
     state.crystalTimer -= dt;
