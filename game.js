@@ -91,9 +91,16 @@
     phase: i * 0.7,
   }));
 
+  // Rotating Archimedes screw pumps in the laboratory
+  const screwPumps = [
+    { x: 220, y: 175, length: 110, radius: 18, angle: -0.35, spin: 0, spinSpeed: 4.5, flowForce: 95 },
+    { x: 680, y: 385, length: 110, radius: 18, angle: Math.PI - 0.35, spin: 1.2, spinSpeed: 4.5, flowForce: 95 },
+  ];
+
   let hazards = [];
   let crystals = [];
   let particles = [];
+  let waterParcels = [];
 
   function spawnParticles(x, y, color, count = 12, speed = 160) {
     for (let i = 0; i < count; i++) {
@@ -119,6 +126,18 @@
       y: margin + Math.random() * (HEIGHT - margin * 2),
       r: 10,
       pulse: Math.random() * Math.PI * 2,
+    });
+  }
+
+  function spawnWaterParcel() {
+    const fromLeft = Math.random() < 0.5;
+    waterParcels.push({
+      x: fromLeft ? -16 : WIDTH + 16,
+      y: 60 + Math.random() * (HEIGHT - 120),
+      vx: (fromLeft ? 1 : -1) * (45 + Math.random() * 35),
+      vy: (Math.random() - 0.5) * 24,
+      r: 7 + Math.random() * 6,
+      wobble: Math.random() * Math.PI * 2,
     });
   }
 
@@ -179,8 +198,10 @@
     hazards = [];
     crystals = [];
     particles = [];
+    waterParcels = [];
     spawnCrystal();
     spawnCrystal();
+    for (let i = 0; i < 8; i++) spawnWaterParcel();
     updateHud();
   }
 
@@ -355,6 +376,18 @@
       player.vy = Math.min(0, player.vy);
     }
 
+    // Update rotating screw pumps & apply gentle Archimedes flow field to nearby player
+    for (const pump of screwPumps) {
+      pump.spin += pump.spinSpeed * dt;
+      const dist = Math.hypot(player.x - pump.x, player.y - pump.y);
+      const influenceRadius = 115;
+      if (dist < influenceRadius && player.dashTimer <= 0) {
+        const strength = (1 - dist / influenceRadius) * pump.flowForce;
+        player.vx += Math.cos(pump.angle) * strength * dt;
+        player.vy += Math.sin(pump.angle) * strength * dt;
+      }
+    }
+
     // Spawners
     state.crystalTimer -= dt;
     if (state.crystalTimer <= 0 && crystals.length < 4) {
@@ -434,6 +467,31 @@
       }
     }
 
+    // Update moving water parcels & interact with rotating screw pumps
+    if (waterParcels.length < 18 && Math.random() < dt * 2.5) {
+      spawnWaterParcel();
+    }
+    for (let i = waterParcels.length - 1; i >= 0; i--) {
+      const wp = waterParcels[i];
+      wp.wobble += dt * 4;
+
+      for (const pump of screwPumps) {
+        const dist = Math.hypot(wp.x - pump.x, wp.y - pump.y);
+        if (dist < 120) {
+          const pull = (1 - dist / 120) * 180;
+          wp.vx += Math.cos(pump.angle) * pull * dt;
+          wp.vy += Math.sin(pump.angle) * pull * dt;
+        }
+      }
+
+      wp.x += wp.vx * dt;
+      wp.y += (wp.vy + Math.sin(wp.wobble) * 14) * dt;
+
+      if (wp.x < -40 || wp.x > WIDTH + 40 || wp.y < -40 || wp.y > HEIGHT + 40) {
+        waterParcels.splice(i, 1);
+      }
+    }
+
     // Update particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -500,6 +558,78 @@
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Rotating Archimedes screw pumps
+    for (const pump of screwPumps) {
+      ctx.save();
+      ctx.translate(pump.x, pump.y);
+      ctx.rotate(pump.angle);
+
+      const halfL = pump.length / 2;
+      const r = pump.radius;
+
+      // Subtle vacuum flow aura
+      ctx.fillStyle = "rgba(56, 189, 248, 0.06)";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, halfL + 26, r + 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glass cylinder body
+      ctx.fillStyle = "rgba(28, 21, 18, 0.78)";
+      ctx.strokeStyle = "#b45309";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-halfL, -r, pump.length, r * 2);
+      ctx.strokeRect(-halfL, -r, pump.length, r * 2);
+
+      // Rotating helical screw threads
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-halfL + 4, -r + 2, pump.length - 8, r * 2 - 4);
+      ctx.clip();
+
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 3.5;
+      const pitch = 22;
+      const offset = (pump.spin * 10) % pitch;
+      for (let sx = -halfL - pitch + offset; sx < halfL + pitch; sx += pitch) {
+        ctx.beginPath();
+        ctx.moveTo(sx, -r + 3);
+        ctx.lineTo(sx + pitch * 0.65, r - 3);
+        ctx.stroke();
+      }
+
+      // Central shaft
+      ctx.fillStyle = "#78716c";
+      ctx.fillRect(-halfL, -3, pump.length, 6);
+      ctx.restore();
+
+      // Brass end-caps
+      ctx.fillStyle = "#d97706";
+      ctx.fillRect(-halfL - 5, -r - 2, 8, r * 2 + 4);
+      ctx.fillRect(halfL - 3, -r - 2, 8, r * 2 + 4);
+
+      ctx.restore();
+    }
+
+    // Moving water parcels
+    for (const wp of waterParcels) {
+      ctx.save();
+      ctx.translate(wp.x, wp.y);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.7)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, wp.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Specular highlight
+      ctx.fillStyle = "rgba(224, 242, 254, 0.75)";
+      ctx.beginPath();
+      ctx.arc(-wp.r * 0.3, -wp.r * 0.3, wp.r * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     // Glowing filament bulbs (collectibles)
