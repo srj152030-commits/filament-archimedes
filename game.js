@@ -250,6 +250,32 @@
     playTone(680, 0.12, "sawtooth", 0.06);
   }
 
+  function rotateNearestPump(x, y, deltaAngle) {
+    let bestPump = null;
+    let bestDist = Infinity;
+    for (const pump of screwPumps) {
+      const d = Math.hypot(x - pump.x, y - pump.y);
+      if (d < bestDist) {
+        bestDist = d;
+        bestPump = pump;
+      }
+    }
+    if (bestPump && bestDist < 150) {
+      bestPump.angle += deltaAngle;
+      playTone(340, 0.06, "triangle", 0.06);
+      return true;
+    }
+    return false;
+  }
+
+  canvas.addEventListener("click", (e) => {
+    if (state.mode !== "playing") return;
+    const rect = canvas.getBoundingClientRect();
+    const cx = ((e.clientX - rect.left) / rect.width) * WIDTH;
+    const cy = ((e.clientY - rect.top) / rect.height) * HEIGHT;
+    rotateNearestPump(cx, cy, Math.PI / 4);
+  });
+
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) {
@@ -258,6 +284,8 @@
     keys.add(k);
 
     if (k === " ") triggerDash();
+    if (k === "q" && state.mode === "playing") rotateNearestPump(player.x, player.y, -Math.PI / 6);
+    if (k === "e" && state.mode === "playing") rotateNearestPump(player.x, player.y, Math.PI / 6);
     if (k === "p" || k === "escape") togglePause();
     if (k === "m") {
       muted = !muted;
@@ -475,13 +503,24 @@
       const wp = waterParcels[i];
       wp.wobble += dt * 4;
 
+      // Gentle gravity pulls water parcels downward unless lifted by a screw pump
+      wp.vy += 36 * dt;
+
       for (const pump of screwPumps) {
         const dist = Math.hypot(wp.x - pump.x, wp.y - pump.y);
-        if (dist < 120) {
-          const pull = (1 - dist / 120) * 180;
-          wp.vx += Math.cos(pump.angle) * pull * dt;
-          wp.vy += Math.sin(pump.angle) * pull * dt;
+        if (dist < 130) {
+          // Screw rotation lifts and propels water along the pump's axis
+          const liftStrength = (1 - dist / 130) * 260 * (pump.spinSpeed / 4.5);
+          wp.vx += Math.cos(pump.angle) * liftStrength * dt;
+          wp.vy += Math.sin(pump.angle) * liftStrength * dt;
         }
+      }
+
+      // Clamp max water parcel speed for smooth fluid motion
+      const wSpeed = Math.hypot(wp.vx, wp.vy);
+      if (wSpeed > 220) {
+        wp.vx = (wp.vx / wSpeed) * 220;
+        wp.vy = (wp.vy / wSpeed) * 220;
       }
 
       wp.x += wp.vx * dt;
@@ -608,6 +647,15 @@
       ctx.fillStyle = "#d97706";
       ctx.fillRect(-halfL - 5, -r - 2, 8, r * 2 + 4);
       ctx.fillRect(halfL - 3, -r - 2, 8, r * 2 + 4);
+
+      // Directional flow chevron showing pump direction
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(halfL + 10, -5);
+      ctx.lineTo(halfL + 17, 0);
+      ctx.lineTo(halfL + 10, 5);
+      ctx.stroke();
 
       ctx.restore();
     }
