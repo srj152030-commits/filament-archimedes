@@ -73,12 +73,19 @@
     invulnTimer: 0,
   };
 
-  const stars = Array.from({ length: 90 }, () => ({
+  // Background ionized dust motes in the vacuum-tube lab
+  const stars = Array.from({ length: 75 }, () => ({
     x: Math.random() * WIDTH,
     y: Math.random() * HEIGHT,
-    r: Math.random() * 1.6 + 0.4,
-    speed: Math.random() * 22 + 8,
-    alpha: Math.random() * 0.6 + 0.25,
+    r: Math.random() * 1.6 + 0.5,
+    speed: Math.random() * 18 + 6,
+    alpha: Math.random() * 0.45 + 0.15,
+  }));
+
+  // Decorative vacuum-tube banks along the top & bottom lab walls
+  const tubeBanks = Array.from({ length: 10 }, (_, i) => ({
+    x: 65 + i * 86,
+    phase: i * 0.7,
   }));
 
   let hazards = [];
@@ -395,34 +402,76 @@
       );
     }
 
-    // Background
-    ctx.fillStyle = "#050811";
+    // Laboratory workbench & blueprint grid background
+    const bgGrad = ctx.createRadialGradient(WIDTH / 2, HEIGHT / 2, 60, WIDTH / 2, HEIGHT / 2, WIDTH * 0.65);
+    bgGrad.addColorStop(0, "#19120e");
+    bgGrad.addColorStop(1, "#0b0806");
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    // Stars
+    // Subtle brass-tinted blueprint grid
+    ctx.strokeStyle = "rgba(217, 119, 6, 0.07)";
+    ctx.lineWidth = 1;
+    const gridSize = 40;
+    for (let gx = 0; gx <= WIDTH; gx += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, HEIGHT);
+      ctx.stroke();
+    }
+    for (let gy = 0; gy <= HEIGHT; gy += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(WIDTH, gy);
+      ctx.stroke();
+    }
+
+    // Glowing vacuum-tube banks along top & bottom lab rails
+    for (const bank of tubeBanks) {
+      const glow = 0.45 + 0.25 * Math.sin(state.elapsed * 2.5 + bank.phase);
+      // Top tube
+      ctx.fillStyle = "rgba(41, 30, 24, 0.9)";
+      ctx.fillRect(bank.x - 10, 0, 20, 18);
+      ctx.fillStyle = `rgba(245, 158, 11, ${glow})`;
+      ctx.fillRect(bank.x - 5, 4, 10, 10);
+      // Bottom tube
+      ctx.fillStyle = "rgba(41, 30, 24, 0.9)";
+      ctx.fillRect(bank.x - 10, HEIGHT - 18, 20, 18);
+      ctx.fillStyle = `rgba(245, 158, 11, ${glow})`;
+      ctx.fillRect(bank.x - 5, HEIGHT - 14, 10, 10);
+    }
+
+    // Ionized dust motes
     for (const s of stars) {
-      ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha})`;
+      ctx.fillStyle = `rgba(251, 191, 36, ${s.alpha})`;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Crystals
+    // Glowing filament bulbs (collectibles)
     for (const c of crystals) {
-      const glow = 1 + Math.sin(c.pulse) * 0.15;
+      const glow = 1 + Math.sin(c.pulse) * 0.14;
       ctx.save();
       ctx.translate(c.x, c.y);
       ctx.scale(glow, glow);
-      ctx.fillStyle = "#facc15";
-      ctx.shadowColor = "#facc15";
-      ctx.shadowBlur = 14;
+      ctx.fillStyle = "rgba(251, 191, 36, 0.25)";
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 2;
+      ctx.shadowColor = "#f59e0b";
+      ctx.shadowBlur = 16;
       ctx.beginPath();
-      ctx.moveTo(0, -c.r);
-      ctx.lineTo(c.r * 0.75, 0);
-      ctx.lineTo(0, c.r);
-      ctx.lineTo(-c.r * 0.75, 0);
-      ctx.closePath();
+      ctx.arc(0, 0, c.r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
+      // Inner filament coil
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-4, 3);
+      ctx.lineTo(0, -4);
+      ctx.lineTo(4, 3);
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -459,15 +508,17 @@
     }
     ctx.globalAlpha = 1;
 
-    // Player ship
+    // Player cathode probe
     const blink = player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0;
     if (!blink) {
       ctx.save();
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
-      ctx.fillStyle = player.dashTimer > 0 ? "#a855f7" : "#38bdf8";
-      ctx.shadowColor = player.dashTimer > 0 ? "#a855f7" : "#38bdf8";
-      ctx.shadowBlur = 14;
+      ctx.fillStyle = player.dashTimer > 0 ? "#38bdf8" : "#f59e0b";
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = 1.5;
+      ctx.shadowColor = player.dashTimer > 0 ? "#38bdf8" : "#f59e0b";
+      ctx.shadowBlur = 16;
       ctx.beginPath();
       ctx.moveTo(16, 0);
       ctx.lineTo(-12, -10);
@@ -475,6 +526,7 @@
       ctx.lineTo(-12, 10);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
       ctx.restore();
     }
 
